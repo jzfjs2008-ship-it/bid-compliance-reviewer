@@ -1,7 +1,5 @@
 import customtkinter as ctk
 from ui.theme import *
-import threading
-import time
 
 
 class ProgressPanel(ctk.CTkFrame):

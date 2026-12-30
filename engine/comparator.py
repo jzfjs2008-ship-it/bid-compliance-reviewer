@@ -29,39 +29,62 @@ def op_ne(bid_val, resp_val):
     return str(bid_val).strip() != str(resp_val).strip()
 
 
-@register_op("GTE")
-def op_gte(bid_val, resp_val):
-    b = Normalizer.extract_number(bid_val)
-    r = Normalizer.extract_number(resp_val)
+def _numeric_pair(bid_val, resp_val):
+    """Return (bid, resp) floats for comparison, or None when not comparable.
+
+    Values are compared together with their units. When two values carry
+    different units that belong to the same conversion family (e.g. 年 vs 月,
+    万元 vs 元) they are converted to a common base before comparing. Units
+    from different families are not like-for-like, so None is returned to
+    force an indeterminate (skip) result instead of a silently wrong
+    pass/fail.
+    """
+    from engine import unit_convert
+    b, bu = Normalizer.extract_comparable(bid_val)
+    r, ru = Normalizer.extract_comparable(resp_val)
     if b is None or r is None:
         return None
+    if bu == ru:
+        return b, r
+    if bu and ru and unit_convert.same_family(bu, ru):
+        return unit_convert.to_base(b, bu)[0], unit_convert.to_base(r, ru)[0]
+    # different (or unknown-mismatched) units -> not comparable
+    return None
+
+
+@register_op("GTE")
+def op_gte(bid_val, resp_val):
+    pair = _numeric_pair(bid_val, resp_val)
+    if pair is None:
+        return None
+    b, r = pair
     return r >= b
 
 
 @register_op("LTE")
 def op_lte(bid_val, resp_val):
-    b = Normalizer.extract_number(bid_val)
-    r = Normalizer.extract_number(resp_val)
-    if b is None or r is None:
+    pair = _numeric_pair(bid_val, resp_val)
+    if pair is None:
         return None
+    b, r = pair
     return r <= b
 
 
 @register_op("GT")
 def op_gt(bid_val, resp_val):
-    b = Normalizer.extract_number(bid_val)
-    r = Normalizer.extract_number(resp_val)
-    if b is None or r is None:
+    pair = _numeric_pair(bid_val, resp_val)
+    if pair is None:
         return None
+    b, r = pair
     return r > b
 
 
 @register_op("LT")
 def op_lt(bid_val, resp_val):
-    b = Normalizer.extract_number(bid_val)
-    r = Normalizer.extract_number(resp_val)
-    if b is None or r is None:
+    pair = _numeric_pair(bid_val, resp_val)
+    if pair is None:
         return None
+    b, r = pair
     return r < b
 
 
@@ -170,8 +193,8 @@ class Comparator:
         passed = op_fn(bid_val, resp_val)
 
         if passed is None:
-            return self._make_result(rule, "skip", "合规", error_msg,
-                                     "缺失比对数据，已跳过")
+            return self._make_result(rule, "skip", "无法判定", error_msg,
+                                     "缺失比对数据，无法判定，未参与合规结论")
         if passed:
             return self._make_result(rule, "pass", "合规", error_msg,
                                      "比对通过")
@@ -179,11 +202,15 @@ class Comparator:
             from database.models import load_rejection_tags
             tags = load_rejection_tags()
             matched_tags = []
+            # 标签为短语/词, 直接子串匹配; 空标签与空白标签忽略
             for tag in tags:
+                t = (tag or "").strip()
+                if not t:
+                    continue
                 for slot_data in resp_data_by_slot.values():
                     raw_text = slot_data.get("raw_text", "")
-                    if tag in raw_text:
-                        matched_tags.append(tag)
+                    if t in raw_text:
+                        matched_tags.append(t)
                         break
             return self._make_result(rule, "fail", risk_level, error_msg,
                                      f"值不匹配: bid={bid_val}, resp={resp_val}",

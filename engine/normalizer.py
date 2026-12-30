@@ -1,4 +1,5 @@
 import re
+from datetime import datetime
 
 
 class Normalizer:
@@ -29,9 +30,9 @@ class Normalizer:
     def extract_number(text):
         if not text:
             return None
-        match = re.search(r"([\d,]+(?:\.\d+)?)", str(text).replace(",", ""))
+        match = re.search(r"([\d,]+(?:\.\d+)?)", str(text))
         if match:
-            return float(match.group(1))
+            return float(match.group(1).replace(",", ""))
         return None
 
     @staticmethod
@@ -46,6 +47,33 @@ class Normalizer:
         return None, None
 
     @staticmethod
+    def extract_comparable(text):
+        """Return (value, unit) for numeric comparison.
+
+        value: float or None. unit: normalized unit string, or None when the
+        value is a bare number with no unit. Used by the numeric operators so
+        that a quantity and its unit are compared together; when two values
+        carry different non-empty units the caller must treat the comparison
+        as indeterminate rather than comparing the bare magnitudes.
+        """
+        if text is None:
+            return None, None
+        s = str(text).strip()
+        if not s:
+            return None, None
+        # 去掉数量词修饰 (不超过/不少于/约/约等), 只保留数值与单位
+        m = re.search(r"\d", s)
+        if not m:
+            return None, None
+        tail = s[m.start():]
+        match = re.match(r"([\d,]+(?:\.\d+)?)\s*(\D*)", tail)
+        if match:
+            num = float(match.group(1).replace(",", ""))
+            unit = match.group(2).strip()
+            return num, (unit if unit else None)
+        return None, None
+
+    @staticmethod
     def cast_value(value, data_type):
         if value is None:
             return None
@@ -55,5 +83,11 @@ class Normalizer:
             except (ValueError, TypeError):
                 return None
         if data_type == "date":
-            return str(value).strip()
+            s = str(value).strip()
+            for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d", "%Y年%m月%d日", "%Y/%m/%d %H:%M", "%Y-%m-%d %H:%M"):
+                try:
+                    return datetime.strptime(s, fmt)
+                except ValueError:
+                    continue
+            return s  # 无法解析时退回原始文本, 由调用方决定
         return str(value).strip()

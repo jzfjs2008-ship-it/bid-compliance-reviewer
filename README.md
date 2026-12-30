@@ -16,9 +16,14 @@
 |------|------|
 | GUI | CustomTkinter + tkinterdnd2 |
 | 解析引擎 | PyMuPDF, python-docx, openpyxl |
-| 比对引擎 | 自研规则引擎（8 种算子） |
+| 比对引擎 | 自研规则引擎（9 种算子：EQ/NE/GTE/LTE/GT/LT/CONTAINS/NOT_CONTAINS/REGEX） |
 | 数据存储 | SQLite |
 | 报告生成 | ReportLab |
+
+## 系统要求
+
+- **操作系统**: Windows 10/11（依赖 Windows API 实现 DPI 感知与单实例检测）
+- **Python**: 3.9+
 
 ## 快速开始
 
@@ -31,7 +36,7 @@ python main.py
 
 ```
 ├── main.py              # 入口
-├── config/              # 配置
+├── config/              # 配置与常量
 ├── database/            # 数据库层（schema + 种子数据）
 ├── engine/              # 核心引擎（解析/提取/归一化/比对）
 ├── report/              # PDF 报告导出

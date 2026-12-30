@@ -1,8 +1,11 @@
 import customtkinter as ctk
 import os
+import logging
 from tkinter import filedialog
 from ui.theme import *
-from engine.parser_router import SUPPORTED_EXTENSIONS
+from config import SUPPORTED_EXTENSIONS
+
+logger = logging.getLogger(__name__)
 
 
 class FileSlot(ctk.CTkFrame):
@@ -82,7 +85,7 @@ class FileSlot(ctk.CTkFrame):
             try:
                 self._bind_recursive(child, seq, handler)
             except Exception:
-                pass
+                logger.debug("绑定事件失败: %s", child._wclass, exc_info=True)
 
     def _on_click(self, event):
         paths = filedialog.askopenfilenames(

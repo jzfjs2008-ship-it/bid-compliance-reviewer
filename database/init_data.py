@@ -1,5 +1,5 @@
 import sqlite3
-from .schema import DB_PATH
+from config import DB_PATH
 
 
 SEED_RULES = [

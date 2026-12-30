@@ -1,7 +1,9 @@
 import customtkinter as ctk
 import os
+import logging
 import threading
 from tkinter import filedialog
+from config import APP_TITLE, WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT
 from ui.theme import *
 from ui.components.file_slot import FileSlot
 from ui.components.tree_view import TreeView, TreeNode
@@ -14,6 +16,8 @@ from engine.comparator import Comparator
 from engine.prechecker import precheck_files
 from utils.queue_handler import QueueHandler, MessageType
 from report.pdf_exporter import ReportExporter
+
+logger = logging.getLogger(__name__)
 
 
 class MainApp:
@@ -33,9 +37,9 @@ class MainApp:
 
     def _setup_window(self):
         m = self.master
-        m.title("招投标合规审查系统 v3.0")
-        m.geometry("1400x900+100+50")
-        m.minsize(1200, 720)
+        m.title(APP_TITLE)
+        m.geometry(f"{WINDOW_WIDTH}x{WINDOW_HEIGHT}+100+50")
+        m.minsize(WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT)
 
     def _build_top_bar(self):
         bar = ctk.CTkFrame(self.master, fg_color=BG_WHITE, height=48, corner_radius=0)
@@ -120,9 +124,9 @@ class MainApp:
                     child.drop_target_register("*")
                     child.dnd_bind("<<Drop>>", slot.drop)
                 except Exception:
-                    pass
+                    logger.debug("drop 绑定子组件失败", exc_info=True)
         except Exception:
-            pass
+            logger.debug("drop 绑定失败", exc_info=True)
 
     def _build_content(self, parent):
         content = ctk.CTkFrame(parent, fg_color=BG_PAGE)
@@ -144,24 +148,7 @@ class MainApp:
             text_color="#000000",
         )
         self.tab_view.grid(row=1, column=0, sticky="nsew", padx=PADDING_LARGE, pady=(PADDING_LARGE, PADDING_NORMAL))
-        self.tab_view._segmented_button.configure(font=(FONT_FAMILY, FONT_SIZE_NORMAL))
-        self.tab_view._segmented_button.configure(corner_radius=4)
-
-        tab_preview = self.tab_view.add("原文预览")
-        tab_preview.columnconfigure(0, weight=1)
-        tab_preview.rowconfigure(0, weight=1)
-
-        self.preview = PreviewPanel(tab_preview)
-        self.preview.grid(row=0, column=0, sticky="nsew")
-
-        tab_risks = self.tab_view.add("风险列表")
-        tab_risks.columnconfigure(0, weight=1)
-        tab_risks.rowconfigure(0, weight=0)
-        tab_risks.rowconfigure(1, weight=1)
-        
-        self._update_tab_button_colors()
-        
-        self.tab_view._segmented_button.configure(command=self._on_tab_change)
+        self.tab_view.configure(command=self._on_tab_change)
 
         risk_header = ctk.CTkFrame(tab_risks, fg_color="transparent")
         risk_header.grid(row=0, column=0, sticky="ew", pady=(0, PADDING_SMALL))
@@ -224,17 +211,13 @@ class MainApp:
 
     def _update_tab_button_colors(self):
         try:
-            segmented_button = self.tab_view._segmented_button
-            buttons = segmented_button._buttons_dict
-            current_value = segmented_button.get()
-            
-            for name, btn in buttons.items():
-                if name == current_value:
+            for btn in self.tab_view._tab_buttons:
+                if btn.cget("text") == self.tab_view.get():
                     btn.configure(text_color="#FFFFFF")
                 else:
                     btn.configure(text_color="#000000")
         except Exception:
-            pass
+            logger.debug("选项卡颜色更新失败", exc_info=True)
 
     def _on_risk_click(self, item):
         detail = item.get("detail", "")
@@ -291,6 +274,7 @@ class MainApp:
             self._compare_results = results
             self._queue.put(MessageType.DONE, ("Done", results))
         except Exception as e:
+            logger.exception("审查执行失败")
             self._queue.put(MessageType.ERROR, ("Error", str(e)))
 
     def _poll_queue(self):
@@ -298,7 +282,7 @@ class MainApp:
             for msg in self._queue.drain():
                 self._handle_message(msg)
         except Exception:
-            pass
+            logger.debug("队列轮询处理失败", exc_info=True)
         self.master.after(100, self._poll_queue)
 
     def _handle_message(self, msg):

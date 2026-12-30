@@ -1,7 +1,9 @@
 import re
 import fitz
+import os
 from docx import Document
 from openpyxl import load_workbook
+from utils.queue_handler import MessageType
 
 
 class Extractor:
@@ -39,6 +41,11 @@ class Extractor:
 
     @staticmethod
     def extract_docx(file_path):
+        ext = os.path.splitext(file_path)[1].lower()
+        if ext == ".doc":
+            raise ValueError(
+                "旧版 .doc 格式暂不支持，请另存为 .docx 后重新上传"
+            )
         doc = Document(file_path)
         paragraphs = []
         for para in doc.paragraphs:
@@ -57,6 +64,11 @@ class Extractor:
 
     @staticmethod
     def extract_excel(file_path):
+        ext = os.path.splitext(file_path)[1].lower()
+        if ext == ".xls":
+            raise ValueError(
+                "旧版 .xls 格式暂不支持，请另存为 .xlsx 后重新上传"
+            )
         wb = load_workbook(file_path, read_only=True, data_only=True)
         sheets = {}
         for sheet_name in wb.sheetnames:
@@ -89,7 +101,7 @@ class Extractor:
                     if match:
                         found = match.group(1).strip()
                         if queue_handler:
-                            queue_handler.put("progress", f"提取字段 [{field_name}]: {found}")
+                            queue_handler.put(MessageType.PROGRESS, f"提取字段 [{field_name}]: {found}")
                         break
                 results[field_name] = found
         finally:

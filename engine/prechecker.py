@@ -1,5 +1,5 @@
 import os
-from .parser_router import SUPPORTED_EXTENSIONS
+from config import SUPPORTED_EXTENSIONS
 
 
 SLOT_NAMES = ["招标文件", "商务标", "技术标", "价格标"]
