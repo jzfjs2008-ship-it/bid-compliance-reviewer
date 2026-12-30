@@ -1,0 +1,33 @@
+﻿name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          allow-prereleases: false
+
+      - name: Seed database
+        run: python -m database.init_data
+
+      - name: Install build deps
+        run: pip install pyinstaller -r requirements.txt
+
+      - name: Build EXE
+        run: pyinstaller "招投标合规审查系统.spec" --noconfirm
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 招投标合规审查系统-windows
+          path: dist/招投标合规审查系统.exe
